@@ -457,7 +457,7 @@ describe('MiraPieChart', () => {
       expect(chart.colors()).toEqual(themeColors(1, 2, 3))
     })
 
-    it('stay the same as only the values change', async () => {
+    it('stay the same, as does the palette, as only the values change', async () => {
       const uses = signal<readonly object[]>([
         { use: 'Heating', kwh: 1, color: 'red' },
         { use: 'Car', kwh: 2 },
@@ -470,7 +470,9 @@ describe('MiraPieChart', () => {
         `,
         { uses },
       )
-      const colors = rendered.chart.colors()
+      const { chart } = rendered
+      const colors = chart.colors()
+      const palette = chart.palette()
 
       uses.set([
         { use: 'Heating', kwh: 3, color: 'red' },
@@ -478,7 +480,8 @@ describe('MiraPieChart', () => {
       ])
       await nextFrame(rendered)
 
-      expect(rendered.chart.colors()).toBe(colors)
+      expect(chart.colors()).toBe(colors)
+      expect(chart.palette()).toBe(palette)
     })
   })
 

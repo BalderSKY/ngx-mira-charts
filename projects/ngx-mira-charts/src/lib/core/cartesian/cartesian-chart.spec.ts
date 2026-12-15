@@ -2780,6 +2780,24 @@ describe('MiraCartesianChart', () => {
       expect(animationsOf(rendered)).toEqual([])
     })
 
+    it('keeps a move going as its container changes width, with a width and a height of its own', async () => {
+      const rendered = await render()
+
+      rendered.data.set([{ solar: 30 }, { solar: 5 }])
+      await rendered.fixture.whenStable()
+      await moveTo(rendered, 500)
+
+      const progress = rendered.chart.animationProgress()
+
+      rendered.fixture.nativeElement.style.width = '300px'
+      await nextFrame(rendered)
+
+      expect(chartElementOf(rendered).offsetWidth).toBe(300)
+      expect(progress).toBeLessThan(1)
+      expect(rendered.chart.animationProgress()).toBe(progress)
+      expect(animationsOf(rendered).length).toBe(1)
+    })
+
     for (const position of ['bottom', 'right']) {
       it(`moves nothing as its legend at the ${position} takes its room after the first render`, async () => {
         const rendered = await renderChart(

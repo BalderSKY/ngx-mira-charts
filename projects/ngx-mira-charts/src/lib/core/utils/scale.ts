@@ -1,3 +1,4 @@
+import { clamp } from './clamp'
 import { NOISE } from './noise'
 
 /**
@@ -120,7 +121,7 @@ export function holdsZero(ends: Extent | null): ends is Extent {
 export function placeWithin(scale: AxisScale, value: number): number {
   const [min, max] = scale.domain
 
-  return scale(Math.min(max, Math.max(min, value)))
+  return scale(clamp(value, min, max))
 }
 
 /**

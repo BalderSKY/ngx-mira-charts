@@ -21,6 +21,7 @@ import type { ChartMargin, PlotArea } from '../types'
 import { numberOrTimeAt, valueAt } from '../utils/data'
 import { valueFormat } from '../utils/format'
 import { paletteSlots } from '../utils/palette'
+import { sameItems } from '../utils/same-items'
 import {
   type AxisScale,
   type CategoryLayout,
@@ -38,8 +39,8 @@ import {
   givenEnds,
   isFixed,
   valueTicks,
-  zeroAlignedTicks,
 } from '../utils/ticks'
+import { zeroAlignedTicks } from '../utils/zero-aligned-ticks'
 import {
   type ActiveDatum,
   DEFAULT_TICK_COUNT,
@@ -161,7 +162,7 @@ export abstract class MiraCartesianChart
         ? this.data().map((_, index) => scale(index))
         : this.#xValues().map((value) => (value === null ? null : scale(value)))
     },
-    { equal: samePositions },
+    { equal: sameItems },
   )
 
   // The axis that lays the data out marks its ticks with them on categories,
@@ -627,14 +628,6 @@ function extentOf(values: readonly number[]): Extent | null {
     values.reduce((min, value) => Math.min(min, value)),
     values.reduce((max, value) => Math.max(max, value)),
   ]
-}
-
-// Whether two lists hold the same places, in the same order.
-function samePositions(
-  a: ReadonlyArray<number | null>,
-  b: ReadonlyArray<number | null>,
-): boolean {
-  return a.length === b.length && a.every((position, i) => position === b[i])
 }
 
 // What the series is called, or null while it has no `dataKey` yet. Angular

@@ -28,6 +28,7 @@ describe('numberAt', () => {
     expect(numberAt({ solar: -Infinity }, 'solar')).toBeNull()
     expect(numberAt({ solar: '4.1' }, 'solar')).toBeNull()
     expect(numberAt({ solar: true }, 'solar')).toBeNull()
+    expect(numberAt({ solar: new Date(0) }, 'solar')).toBeNull()
   })
 })
 

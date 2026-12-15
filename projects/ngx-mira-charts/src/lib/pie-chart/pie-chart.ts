@@ -23,7 +23,9 @@ import { paletteColors } from '../core/theme'
 import type { ChartMargin, PlotArea } from '../core/types'
 import { valueAt } from '../core/utils/data'
 import { paletteSlots } from '../core/utils/palette'
-import { type Point, polarOf } from '../core/utils/path'
+import type { Point } from '../core/utils/path'
+import { polarOf } from '../core/utils/pie'
+import { sameItems } from '../core/utils/same-items'
 import { MiraPie } from './pie'
 import { type ActiveSlice, MiraPieContext } from './pie-context'
 import { PieTooltipSource } from './pie-tooltip-source'
@@ -308,8 +310,4 @@ export class MiraPieChart extends MiraChart implements MiraPieContext {
         : [...names, name],
     )
   }
-}
-
-function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
-  return a.length === b.length && a.every((item, index) => item === b[index])
 }

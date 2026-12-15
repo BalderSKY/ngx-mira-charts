@@ -1,3 +1,5 @@
+import { type Point, toHundredth, xy } from './path'
+
 // The whole circle, in radians.
 const TAU = 2 * Math.PI
 
@@ -52,6 +54,15 @@ export function sliceAngles(
 }
 
 /**
+ * The angle in the middle of a slice, half-way from its start to its end.
+ *
+ * @internal
+ */
+export function middleAngle({ start, end }: SliceAngles): number {
+  return (start + end) / 2
+}
+
+/**
  * A radius in px as it's given: px, as a number or as text such as `"40"`,
  * or a share of `room`, as text such as `"60%"`; null where it's none of
  * them, as `"auto"`, `""`, `NaN` or null.
@@ -78,4 +89,111 @@ export function radiusOf(
   if (!Number.isFinite(radius)) return null
 
   return share ? (radius / 100) * room : radius
+}
+
+/**
+ * The svg path of a slice of a pie around 0,0: from the middle out to `outer`,
+ * or, with an `inner` radius, the slice of the ring between the two, whichever
+ * is bigger the outer edge. A slice of the whole circle is the circle, or the
+ * ring. What d3-shape's `arc` draws.
+ *
+ * @internal
+ */
+export function slicePath(
+  inner: number,
+  outer: number,
+  slice: SliceAngles,
+): string {
+  const { start, end } = slice
+  const hole = Math.min(inner, outer)
+  const rim = Math.max(inner, outer)
+  // A hole the path would write as 0, to the hundredth of a px, is none.
+  const hasHole = toHundredth(hole) !== 0
+
+  // Drawn as the whole circle, or the whole ring, with no edge across it
+  // from the middle out. A slice whose ends meet that isn't past half the
+  // circle is too thin to show.
+  if (isWholeCircle(rim, slice)) {
+    // The hole goes round the other way, so it stays empty.
+    return circlePath(rim, 1) + (hasHole ? circlePath(hole, 0) : '')
+  }
+
+  const edge = `${xy(onCircle(rim, start))}${arcsAlong(rim, start, end)}`
+
+  return hasHole
+    ? `M${edge}L${xy(onCircle(hole, end))}${arcsAlong(hole, end, start)}Z`
+    : `M0,0L${edge}Z`
+}
+
+/**
+ * Whether a slice of a pie around 0,0, out to `radius`, is the whole circle:
+ * past half of it, with ends that meet to the hundredth of a px the path
+ * takes. `slicePath` draws it as the circle.
+ *
+ * @internal
+ */
+export function isWholeCircle(
+  radius: number,
+  { start, end }: SliceAngles,
+): boolean {
+  return (
+    end - start > Math.PI &&
+    xy(onCircle(radius, start)) === xy(onCircle(radius, end))
+  )
+}
+
+// The whole circle of `radius` around 0,0, from 12 o'clock and back to it:
+// clockwise with a `sweep` of 1, as an arc takes it, or the other way with 0.
+// In two halves, as an arc whose ends meet draws nothing.
+function circlePath(radius: number, sweep: 0 | 1): string {
+  const r = toHundredth(radius)
+  const half = `A${r},${r},0,1,${sweep},0,`
+
+  return `M0,${-r}${half}${r}${half}${-r}Z`
+}
+
+// The arcs along a circle of `radius` around 0,0, from the angle `from` to
+// `to`, clockwise where `to` comes after `from`: as many as it takes for none
+// to span more than a quarter of the circle. The browser works an arc's
+// center out from its ends, which the path rounds to the hundredth of a px:
+// that moves an arc past half the circle by up to its radius, one of half
+// the circle by a px or two, and a quarter by a hundredth of a px.
+function arcsAlong(radius: number, from: number, to: number): string {
+  const r = toHundredth(radius)
+  const sweep = to >= from ? 1 : 0
+  const count = Math.ceil(Math.abs(to - from) / (Math.PI / 2))
+  const step = (to - from) / count
+
+  return Array.from(
+    { length: count },
+    (_, piece) =>
+      `A${r},${r},0,0,${sweep},${xy(onCircle(radius, from + step * (piece + 1)))}`,
+  ).join('')
+}
+
+/**
+ * The point at `angle` on a circle of `radius` around 0,0, in radians
+ * clockwise from 12 o'clock, as a pie's slices go: the svg's y runs down.
+ *
+ * @internal
+ */
+export function onCircle(radius: number, angle: number): Point {
+  return { x: radius * Math.sin(angle), y: -radius * Math.cos(angle) }
+}
+
+/**
+ * Where the point `x`,`y` is around 0,0, as `onCircle` takes it: its angle in
+ * radians clockwise from 12 o'clock, from 0 up to the whole circle, and its
+ * distance.
+ *
+ * @internal
+ */
+export function polarOf(
+  x: number,
+  y: number,
+): { readonly angle: number; readonly distance: number } {
+  return {
+    angle: (Math.atan2(x, -y) + TAU) % TAU,
+    distance: Math.hypot(x, y),
+  }
 }

@@ -65,64 +65,77 @@ export function stackSpans(
   data: readonly ChartDatum[],
   series: readonly StackMember[],
 ): Array<Array<Span | null>> {
-  const valuesOf = series.map(({ dataKey }) =>
-    data.map((datum) => numberAt(datum, dataKey)),
+  const members = series.map(({ dataKey, stackId }) => ({
+    stackId,
+    values: data.map((datum) => numberAt(datum, dataKey)),
+  }))
+
+  return members.map(({ stackId, values }) => {
+    // With no value at all, a series in a stack has nothing to show: rather
+    // than an area that lies along the series before it, as a dataKey with a
+    // typo would give, it breaks throughout, as it would alone.
+    if (stackId === undefined || values.every((value) => value === null)) {
+      return loneSpans(values)
+    }
+
+    const stack = members
+      .filter((member) => member.stackId === stackId)
+      .map((member) => member.values)
+
+    return stackedSpans(values, stack)
+  })
+}
+
+// A series' value at each datum, or null where it has none to plot.
+type Values = ReadonlyArray<number | null>
+
+// The spans of a series without a stack: from zero to each value, with a break
+// where there's none.
+function loneSpans(values: Values): Array<Span | null> {
+  return values.map((value) =>
+    value === null ? null : { value, start: 0, end: value },
   )
+}
 
-  // The stacks with a value above zero: a series of zeros, with no side of
-  // its own, rests on that side of its stack.
-  const rising = new Set<string>()
+// The spans of a series in its `stack`, the values of each series there, its
+// own among them, as the very same list: each value rests on those before it,
+// on its side of zero.
+function stackedSpans(values: Values, stack: readonly Values[]): Span[] {
+  const before = stack.slice(0, stack.indexOf(values))
+  const zerosAbove = restsZerosAbove(values, stack)
 
-  series.forEach(({ stackId }, rank) => {
-    if (stackId !== undefined && valuesOf[rank].some(isAboveZero)) {
-      rising.add(stackId)
-    }
+  return values.map((value, index) => {
+    const isAbove = value === null || value === 0 ? zerosAbove : value > 0
+    const start = sumOnSide(before, index, isAbove)
+    const end = start + (value ?? 0)
+
+    // The sums themselves keep their noise, so the rounding doesn't build up:
+    // rounded on the way, three thirds would come to 0.999999999999.
+    return { value, start: withoutNoise(start), end: withoutNoise(end) }
   })
+}
 
-  // How far each stack reaches at each datum so far, above zero and below.
-  const stacks = new Map<string, { up: number[]; down: number[] }>()
+// Whether the zeros of a series in a stack, and its missing values, rest above
+// zero: they do where the series has a value there, and in a series of zeros
+// alone, where any series of the stack has.
+function restsZerosAbove(values: Values, stack: readonly Values[]): boolean {
+  return (
+    values.some(isAboveZero) ||
+    (!values.some(isBelowZero) &&
+      stack.some((others) => others.some(isAboveZero)))
+  )
+}
 
-  return series.map(({ stackId }, rank) => {
-    const values = valuesOf[rank]
+// What the values of several series come to at a datum on one side of zero,
+// above it or below: those on the other side add nothing.
+function sumOnSide(
+  series: readonly Values[],
+  index: number,
+  isAbove: boolean,
+): number {
+  const onSide = isAbove ? Math.max : Math.min
 
-    if (stackId === undefined) {
-      return values.map((value) =>
-        value === null ? null : { value, start: 0, end: value },
-      )
-    }
-
-    // With no value at all, it has nothing to show: rather than an area that
-    // lies along the series before it, as a dataKey with a typo would give,
-    // it breaks throughout, as it would alone.
-    if (values.every((value) => value === null)) return values.map(() => null)
-
-    const reached = stacks.get(stackId) ?? {
-      up: new Array<number>(data.length).fill(0),
-      down: new Array<number>(data.length).fill(0),
-    }
-
-    stacks.set(stackId, reached)
-
-    // The side the series goes, where its zeros and missing values rest:
-    // above zero if it has a value there, below if it has values only below,
-    // and with zeros only, its stack's side.
-    const rises =
-      values.some(isAboveZero) ||
-      (!values.some(isBelowZero) && rising.has(stackId))
-
-    return values.map((value, index) => {
-      const up = value === null || value === 0 ? rises : value > 0
-      const side = up ? reached.up : reached.down
-      const start = side[index]
-      const end = start + (value ?? 0)
-
-      side[index] = end
-
-      // The sums themselves keep their noise, so the rounding doesn't build up:
-      // rounded on the way, three thirds would come to 0.999999999999.
-      return { value, start: withoutNoise(start), end: withoutNoise(end) }
-    })
-  })
+  return series.reduce((sum, values) => sum + onSide(values[index] ?? 0, 0), 0)
 }
 
 function isAboveZero(value: number | null): boolean {

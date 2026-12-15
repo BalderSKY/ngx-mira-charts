@@ -25,9 +25,10 @@ import {
 } from './legend-source'
 import { CHART_THEME } from './theme'
 import type { ChartDatum, ChartMargin, ChartSize } from './types'
+import { millisecondsOf } from './utils/css-time'
 import { optionalNumber } from './utils/input'
 import type { Point } from './utils/path'
-import { millisecondsOf } from './utils/tween'
+import { sameSize } from './utils/size'
 
 /**
  * The template of every chart: an svg with the layers the chart draws in it,
@@ -447,8 +448,4 @@ export abstract class MiraChart implements LegendSource {
       ),
     )
   }
-}
-
-function sameSize(a: ChartSize | null, b: ChartSize | null): boolean {
-  return a?.width === b?.width && a?.height === b?.height
 }

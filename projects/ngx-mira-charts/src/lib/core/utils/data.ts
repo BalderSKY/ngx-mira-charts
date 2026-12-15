@@ -13,9 +13,7 @@ export function valueAt(datum: ChartDatum, key: string): unknown {
  * @internal
  */
 export function numberAt(datum: ChartDatum, key: string): number | null {
-  const value = valueAt(datum, key)
-
-  return typeof value === 'number' && Number.isFinite(value) ? value + 0 : null
+  return finiteOrNull(valueAt(datum, key))
 }
 
 /**
@@ -27,9 +25,11 @@ export function numberAt(datum: ChartDatum, key: string): number | null {
  */
 export function numberOrTimeAt(datum: ChartDatum, key: string): number | null {
   const value = valueAt(datum, key)
-  const number = value instanceof Date ? value.getTime() : value
 
-  return typeof number === 'number' && Number.isFinite(number)
-    ? number + 0
-    : null
+  return finiteOrNull(value instanceof Date ? value.getTime() : value)
+}
+
+// The value where it's a finite number, or else null. Adding 0 makes a -0 a 0.
+function finiteOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value + 0 : null
 }

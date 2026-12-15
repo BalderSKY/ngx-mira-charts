@@ -11,13 +11,15 @@ import { MiraChartLayer, MiraLayerContent } from '../core/chart-layer'
 import { EnterOnce } from '../core/enter-once'
 import { injectMoving } from '../core/inject-moving'
 import { numberAt } from '../core/utils/data'
+import { xy } from '../core/utils/path'
 import {
+  isWholeCircle,
+  middleAngle,
   onCircle,
-  sliceMiddle,
+  radiusOf,
+  sliceAngles,
   slicePath,
-  wholeSlice,
-} from '../core/utils/path'
-import { radiusOf, sliceAngles } from '../core/utils/pie'
+} from '../core/utils/pie'
 import { anglesBetween, anglesStayPut } from '../core/utils/tween'
 import { uniqueId } from '../core/utils/unique-id'
 import { MiraPieContext } from './pie-context'
@@ -194,11 +196,11 @@ export class MiraPie extends MiraChartLayer {
         ? []
         : {
             index,
-            path: slicePath(inner, outer, slice.start, slice.end),
+            path: slicePath(inner, outer, slice),
             color: colors[index],
-            out: wholeSlice(outer, slice.start, slice.end)
+            out: isWholeCircle(outer, slice)
               ? null
-              : `translate(${sliceMiddle(MOVED_OUT, slice.start, slice.end)})`,
+              : `translate(${xy(onCircle(MOVED_OUT, middleAngle(slice)))})`,
           },
     )
   })
@@ -307,7 +309,7 @@ export class MiraPie extends MiraChartLayer {
     if (!slice) return null
 
     const center = this.#chart.center()
-    const middle = (slice.start + slice.end) / 2
+    const middle = middleAngle(slice)
     const point = onCircle((inner + outer) / 2, middle)
 
     return {

@@ -182,6 +182,22 @@ describe('stackSpans', () => {
     ])
   })
 
+  it('rests a series of zeros above zero once any series of its stack goes there, one after it too', () => {
+    // Solar, written last, goes above zero by day alone.
+    const [, battery] = stackSpans(
+      [
+        { export: -1, battery: 0, solar: 0 },
+        { export: -2, battery: 0, solar: 3 },
+      ],
+      stack('export', 'battery', 'solar'),
+    )
+
+    expect(ends(battery)).toEqual([
+      [0, 0],
+      [0, 0],
+    ])
+  })
+
   it('rests a missing value where a zero would, with no height, and the next value on it', () => {
     const [, b, c] = stackSpans(
       [

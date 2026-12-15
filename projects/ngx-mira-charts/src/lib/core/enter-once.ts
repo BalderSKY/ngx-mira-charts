@@ -80,34 +80,36 @@ export class EnterOnce {
   }
 }
 
-// The elements a CSS animation of the page plays on, as an entering is one,
-// not a transition or an animation of a script's: read once for all of a
-// render's elements, since an element's own `getAnimations()` brings every
-// animation of the page up to date, which takes the browser long with many
-// of them, as with every bar of a big chart.
+// The elements `animatedOn` the page, read once for all of a render's elements,
+// since an element's own `getAnimations()` brings every animation of the page
+// up to date, which takes the browser long with many of them, as with every
+// bar of a big chart.
 let animated: WeakSet<Element> | null = null
 
+// Whether an animation plays on the element.
 function playsOn(element: Element): boolean {
-  const page = element.ownerDocument
-
-  // Where the page has no animations at all, as in jsdom, nothing plays.
-  if (typeof page.getAnimations !== 'function') return false
-
   if (animated === null) {
-    animated = new WeakSet(
-      page
-        .getAnimations()
-        .flatMap((animation) =>
-          animation instanceof CSSAnimation &&
-          animation.effect instanceof KeyframeEffect &&
-          animation.effect.target
-            ? [animation.effect.target]
-            : [],
-        ),
-    )
+    animated = new WeakSet(animatedOn(element.ownerDocument))
     // Read anew after this render: what plays changes.
     queueMicrotask(() => (animated = null))
   }
 
   return animated.has(element)
+}
+
+// The elements a CSS animation of the page plays on, as an entering is one,
+// not a transition or an animation of a script's. None where the page has no
+// animations at all, as in jsdom.
+function animatedOn(page: Document): Element[] {
+  if (typeof page.getAnimations !== 'function') return []
+
+  return page
+    .getAnimations()
+    .flatMap((animation) =>
+      animation instanceof CSSAnimation &&
+      animation.effect instanceof KeyframeEffect &&
+      animation.effect.target
+        ? [animation.effect.target]
+        : [],
+    )
 }

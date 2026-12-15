@@ -1,4 +1,5 @@
 import type { PlotArea } from '../types'
+import { clamp } from './clamp'
 
 /** A point in px within a chart's svg. */
 export type Point = {
@@ -71,129 +72,6 @@ export function areaPath(
     .join('')
 }
 
-/**
- * The svg path of a slice of a pie around 0,0, from the angle `start` to
- * `end`, in radians clockwise from 12 o'clock: from the middle out to
- * `outer`, or, with an `inner` radius, the slice of the ring between the
- * two, whichever is bigger the outer edge. A slice of the whole circle is the
- * circle, or the ring. What d3-shape's `arc` draws.
- *
- * @internal
- */
-export function slicePath(
-  inner: number,
-  outer: number,
-  start: number,
-  end: number,
-): string {
-  const hole = Math.min(inner, outer)
-  const rim = Math.max(inner, outer)
-  // The two radii as the path writes them, to the hundredth of a px.
-  const rimRounded = round(rim)
-  const holeRounded = round(hole)
-  const from = xy(onCircle(rim, start))
-
-  // Drawn as the whole circle, or the whole ring, with no edge across it
-  // from the middle out. A slice whose ends meet that isn't past half the
-  // circle is too thin to show.
-  if (wholeSlice(rim, start, end)) {
-    const r = rimRounded
-    const circle = `M0,${-r}A${r},${r},0,1,1,0,${r}A${r},${r},0,1,1,0,${-r}Z`
-    const h = holeRounded
-
-    // The hole goes round the other way, so it stays empty.
-    return h === 0
-      ? circle
-      : `${circle}M0,${-h}A${h},${h},0,1,0,0,${h}A${h},${h},0,1,0,0,${-h}Z`
-  }
-
-  const edge = arcsAlong(rim, start, end)
-
-  return holeRounded === 0
-    ? `M0,0L${from}${edge}Z`
-    : `M${from}${edge}L${xy(onCircle(hole, end))}${arcsAlong(hole, end, start)}Z`
-}
-
-/**
- * Whether a slice of a pie around 0,0, out to `radius`, from the angle
- * `start` to `end`, in radians clockwise from 12 o'clock, is the whole of it:
- * past half the circle, with ends that meet to the hundredth of a px the
- * path takes. `slicePath` draws it as the circle.
- *
- * @internal
- */
-export function wholeSlice(
-  radius: number,
-  start: number,
-  end: number,
-): boolean {
-  return (
-    end - start > Math.PI &&
-    xy(onCircle(radius, start)) === xy(onCircle(radius, end))
-  )
-}
-
-/**
- * The point `distance` from 0,0 along the middle of a slice from the angle
- * `start` to `end`, in radians clockwise from 12 o'clock, as `x,y` rounded as
- * the paths are: where the slice goes, moved out that far.
- *
- * @internal
- */
-export function sliceMiddle(
-  distance: number,
-  start: number,
-  end: number,
-): string {
-  return xy(onCircle(distance, (start + end) / 2))
-}
-
-// The arcs along a circle of `radius` around 0,0, from the angle `from` to
-// `to`, clockwise where `to` comes after `from`: as many as it takes for none
-// to span more than a quarter of the circle. The browser works an arc's
-// center out from its ends, which the path rounds to the hundredth of a px:
-// that moves an arc past half the circle by up to its radius, one of half
-// the circle by a px or two, and a quarter by a hundredth of a px.
-function arcsAlong(radius: number, from: number, to: number): string {
-  const r = round(radius)
-  const sweep = to >= from ? 1 : 0
-  const count = Math.ceil(Math.abs(to - from) / (Math.PI / 2))
-  const step = (to - from) / count
-
-  return Array.from(
-    { length: count },
-    (_, piece) =>
-      `A${r},${r},0,0,${sweep},${xy(onCircle(radius, from + step * (piece + 1)))}`,
-  ).join('')
-}
-
-/**
- * The point at `angle` on a circle of `radius` around 0,0, in radians
- * clockwise from 12 o'clock, as a pie's slices go: the svg's y runs down.
- *
- * @internal
- */
-export function onCircle(radius: number, angle: number): Point {
-  return { x: radius * Math.sin(angle), y: -radius * Math.cos(angle) }
-}
-
-/**
- * Where the point `x`,`y` is around 0,0, as `onCircle` takes it: its angle in
- * radians clockwise from 12 o'clock, from 0 up to the whole circle, and its
- * distance.
- *
- * @internal
- */
-export function polarOf(
-  x: number,
-  y: number,
-): { readonly angle: number; readonly distance: number } {
-  return {
-    angle: (Math.atan2(x, -y) + 2 * Math.PI) % (2 * Math.PI),
-    distance: Math.hypot(x, y),
-  }
-}
-
 // A point a line goes through, and where it's a curve, its slope there: how far
 // it goes down for each px to the right.
 type Knot = Point & { readonly slope?: number }
@@ -221,26 +99,38 @@ function cutAtSides(
 
   // To the hundredth of a px, as the path takes them: a knot right at a side
   // can miss it by the noise of floating point.
-  const left = round(plot.left)
-  const right = round(plot.left + plot.width)
-  const keptX = ({ x }: Knot): number =>
-    Math.min(right, Math.max(left, round(x)))
-  const isOff = (knot: Knot): boolean => keptX(knot) !== round(knot.x)
+  const left = toHundredth(plot.left)
+  const right = toHundredth(plot.left + plot.width)
+  const keptX = ({ x }: Knot): number => clamp(toHundredth(x), left, right)
+  const isOff = (knot: Knot): boolean => keptX(knot) !== toHundredth(knot.x)
 
   if (!knots.some(isOff)) return [knots]
 
-  return knots.slice(1).reduce<Knot[][]>((parts, to, index) => {
-    const from = knots[index]
-    const start = isOff(from) ? knotAt(keptX(from), from, to) : from
-    const end = isOff(to) ? knotAt(keptX(to), from, to) : to
-    const isCut = start !== from || end !== to
+  const segments = knots
+    .slice(1)
+    .flatMap<readonly [Knot, Knot]>((to, index) => {
+      const from = knots[index]
+      const start = isOff(from) ? knotAt(keptX(from), from, to) : from
+      const end = isOff(to) ? knotAt(keptX(to), from, to) : to
+      const isCut = start !== from || end !== to
 
-    // All past a side, or but for its end: none of it shows.
-    if (isCut && keptX(start) === keptX(end)) return parts
+      // All past a side, or but for its end: none of it shows.
+      return isCut && keptX(start) === keptX(end) ? [] : [[start, end]]
+    })
 
+  return partsOf(segments)
+}
+
+// Joins a line's segments, each from one knot to the next, into its parts: one
+// that starts at the very knot the last one ended at carries that part on, and
+// any other starts a new one.
+function partsOf(
+  segments: ReadonlyArray<readonly [Knot, Knot]>,
+): ReadonlyArray<readonly Knot[]> {
+  return segments.reduce<Knot[][]>((parts, [start, end]) => {
     const part = parts.at(-1)
 
-    if (part?.at(-1) === from) {
+    if (part?.at(-1) === start) {
       part.push(end)
     } else {
       parts.push([start, end])
@@ -315,51 +205,79 @@ function runsOf<T extends Point>(points: ReadonlyArray<T | null>): T[][] {
 }
 
 /*
- * The slopes at the points of a smooth curve through them that keeps to the
- * data: between two points it goes neither above nor below them, so it makes
- * up no peaks, and it's flat where the data turns. Steffen's method ("A Simple
- * Method for Monotonic Interpolation in One Dimension", 1990), as d3-shape's
- * curveMonotoneX draws it: a cubic Bézier per segment, with the tangent at
- * each point at most twice as steep as the gentler segment beside it.
+ * The slopes at the points, three or more, of a smooth curve through them that
+ * keeps to the data: between two points it goes neither above nor below them,
+ * so it makes up no peaks, and it's flat where the data turns. Steffen's
+ * method ("A Simple Method for Monotonic Interpolation in One Dimension",
+ * 1990), as d3-shape's curveMonotoneX draws it: a cubic Bézier per segment,
+ * with the tangent at each point at most twice as steep as the gentler segment
+ * beside it.
  */
 function monotoneSlopes(points: readonly Point[]): readonly number[] {
-  const last = points.length - 1
-  const slopes: number[] = []
+  const chords = points
+    .slice(1)
+    .map((to, index) => chordBetween(points[index], to))
+  const inner = chords
+    .slice(1)
+    .map((after, index) => innerSlope(chords[index], after))
 
-  for (let i = 0; i < last; i++) {
-    const dx = points[i + 1].x - points[i].x
-
-    slopes.push(dx === 0 ? 0 : (points[i + 1].y - points[i].y) / dx)
-  }
-
-  const tangents = new Array<number>(points.length).fill(0)
-
-  for (let i = 1; i < last; i++) {
-    const h0 = points[i].x - points[i - 1].x
-    const h1 = points[i + 1].x - points[i].x
-    const s0 = slopes[i - 1]
-    const s1 = slopes[i]
-    const p = (s0 * h1 + s1 * h0) / (h0 + h1)
-    const sign = Math.sign(s0) + Math.sign(s1)
-
-    // The sign is zero where the slopes have opposite signs: the curve is
-    // flat where the data turns.
-    tangents[i] =
-      sign * Math.min(Math.abs(s0), Math.abs(s1), 0.5 * Math.abs(p)) || 0
-  }
-
-  // At the two ends, the tangent that leaves the curve unbent there.
-  tangents[0] = (3 * slopes[0] - tangents[1]) / 2
-  tangents[last] = (3 * slopes[last - 1] - tangents[last - 1]) / 2
-
-  return tangents
+  return [
+    endSlope(chords[0], inner[0]),
+    ...inner,
+    endSlope(chords.at(-1)!, inner.at(-1)!),
+  ]
 }
 
-// Hundredths of a px are as fine as a screen shows, and keep paths short.
-function xy(point: Point): string {
-  return `${round(point.x)},${round(point.y)}`
+// The straight line between two points of a curve, one right after the other:
+// how far it goes along x, and its slope, or 0 where it goes nowhere along x.
+type Chord = { readonly width: number; readonly slope: number }
+
+function chordBetween(from: Point, to: Point): Chord {
+  const width = to.x - from.x
+
+  return { width, slope: width === 0 ? 0 : (to.y - from.y) / width }
 }
 
-function round(value: number): number {
+// The slope of the curve at the point between two chords.
+function innerSlope(before: Chord, after: Chord): number {
+  // Each slope weighs by the width of the other chord: the narrower one's more.
+  const mean =
+    (before.slope * after.width + after.slope * before.width) /
+    (before.width + after.width)
+  const steepness = Math.min(
+    Math.abs(before.slope),
+    Math.abs(after.slope),
+    0.5 * Math.abs(mean),
+  )
+  // Zero where the slopes have opposite signs: the curve is flat where the
+  // data turns.
+  const sign = Math.sign(before.slope) + Math.sign(after.slope)
+
+  // Between two chords with no width, the mean is NaN: it's flat there too.
+  return sign * steepness || 0
+}
+
+// The slope of the curve at one of its ends, by the chord there and the slope
+// at the chord's inner end: the one that leaves the curve unbent there.
+function endSlope(chord: Chord, inner: number): number {
+  return (3 * chord.slope - inner) / 2
+}
+
+/**
+ * A point as the paths take it: `x,y`, to the hundredth of a px.
+ *
+ * @internal
+ */
+export function xy(point: Point): string {
+  return `${toHundredth(point.x)},${toHundredth(point.y)}`
+}
+
+/**
+ * A number of px to the hundredth: as fine as a screen shows, and it keeps
+ * the paths short.
+ *
+ * @internal
+ */
+export function toHundredth(value: number): number {
   return Math.round(value * 100) / 100
 }

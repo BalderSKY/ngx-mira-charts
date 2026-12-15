@@ -20,6 +20,7 @@ import {
 import { EnterOnce } from '../core/enter-once'
 import { injectMoving } from '../core/inject-moving'
 import { type LegendIcon, MiraSeries } from '../core/series'
+import { clamp } from '../core/utils/clamp'
 import { optionalNumber } from '../core/utils/input'
 import {
   type AreaPoint,
@@ -307,7 +308,7 @@ export class MiraArea extends MiraSeries {
       .filter(({ value }) => value !== null)
     const shown = values.filter(({ x }) => isOnPlot({ x, y: baseline }, plot))
     const reach = (shown.length ? shown : values)
-      .map(({ y }) => Math.min(plot.top + plot.height, Math.max(plot.top, y)))
+      .map(({ y }) => clamp(y, plot.top, plot.top + plot.height))
       .reduce((far, y) => Math.max(far, Math.abs(y - baseline)), 0)
 
     return { y1: baseline - reach, y2: baseline + reach }

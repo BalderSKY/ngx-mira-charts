@@ -14,10 +14,8 @@ import {
   renderPieChart,
   translation,
 } from '../../spec-helpers/chart'
-import { sliceMiddle, slicePath } from '../core/utils/path'
-import { type SliceAngles, sliceAngles } from '../core/utils/pie'
+import { type SliceAngles, sliceAngles, slicePath } from '../core/utils/pie'
 import { anglesBetween } from '../core/utils/tween'
-import { MOVED_OUT } from './pie'
 
 // A home's energy over a year, in kWh, by what it went to.
 const uses = [
@@ -538,7 +536,7 @@ describe('MiraPie', () => {
       expect(sweepsOf(rendered.svg)[0].classList).toContain('mira-entering')
       expect(pathsOf(rendered.svg)).toEqual(
         sliceAngles([1, 1, 2]).flatMap((slice) =>
-          slice === null ? [] : slicePath(0, 50, slice.start, slice.end),
+          slice === null ? [] : slicePath(0, 50, slice),
         ),
       )
     })
@@ -622,7 +620,7 @@ describe('MiraPie', () => {
     // The paths of slices at `angles`, as the pie draws them.
     function pathsAt(angles: ReadonlyArray<SliceAngles | null>): string[] {
       return angles.flatMap((slice) =>
-        slice === null ? [] : slicePath(0, 100, slice.start, slice.end),
+        slice === null ? [] : slicePath(0, 100, slice),
       )
     }
 
@@ -672,7 +670,7 @@ describe('MiraPie', () => {
       // The paths of slices at `angles` in the first pie, 50px across.
       function halfAt(angles: ReadonlyArray<SliceAngles | null>): string[] {
         return angles.flatMap((slice) =>
-          slice === null ? [] : slicePath(0, 50, slice.start, slice.end),
+          slice === null ? [] : slicePath(0, 50, slice),
         )
       }
 
@@ -821,14 +819,10 @@ describe('MiraPie', () => {
       await rendered.fixture.whenStable()
       await moveTo(rendered, 500)
 
-      const [heating] = anglesBetween(
-        sliceAngles([1, 1]),
-        sliceAngles([3, 1]),
-        0.5,
-      )
-
+      // Half-way from a half of the circle to three quarters of it, the slice
+      // ends at 225°, so its middle is at 112.5°.
       expect(slicesOf(rendered.svg)[0].getAttribute('transform')).toBe(
-        `translate(${sliceMiddle(MOVED_OUT, heating!.start, heating!.end)})`,
+        'translate(5.54,2.3)',
       )
     })
   })

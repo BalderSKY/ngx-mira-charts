@@ -5,7 +5,7 @@ import type {
   TooltipDatum,
   TooltipSource,
 } from '../core/tooltip-source'
-import { onCircle } from '../core/utils/path'
+import { onCircle } from '../core/utils/pie'
 import { MOVED_OUT } from './pie'
 import { MiraPieContext } from './pie-context'
 
