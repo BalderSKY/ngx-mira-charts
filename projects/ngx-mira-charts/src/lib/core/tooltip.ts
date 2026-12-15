@@ -16,13 +16,14 @@ import {
 
 import { TooltipSource } from './tooltip-source'
 import type { ChartDatum } from './types'
+import { clamp } from './utils/clamp'
 import { valueFormat } from './utils/format'
+import type { Extent } from './utils/scale'
+import { type Size, sameSize } from './utils/size'
 
 // The room between the box and the datum beside it, and between the box and
 // the pointer, in px: it clears the halo around a line's active dot.
 const GAP = 12
-
-type Size = { readonly width: number; readonly height: number }
 
 /**
  * A value at the datum under the pointer: a series', or in a pie chart a
@@ -291,19 +292,15 @@ export class MiraTooltip {
 
     return {
       left: beside(
-        anchor.left - GAP,
-        anchor.right + GAP,
+        [anchor.left, anchor.right],
         size.width,
-        left,
-        width,
+        [left, left + width],
         anchor.preferredSide?.x === 'left',
       ),
       top: beside(
-        anchor.top - GAP,
-        anchor.bottom + GAP,
+        [anchor.top, anchor.bottom],
         size.height,
-        top,
-        height,
+        [top, top + height],
         anchor.preferredSide?.y === 'above',
       ),
     }
@@ -316,10 +313,7 @@ export class MiraTooltip {
   readonly #source = inject(TooltipSource)
 
   // The box's size, as the browser last laid it out.
-  readonly #size = signal<Size>(
-    { width: 0, height: 0 },
-    { equal: (a, b) => a.width === b.width && a.height === b.height },
-  )
+  readonly #size = signal<Size>({ width: 0, height: 0 }, { equal: sameSize })
 
   // At most three decimals, or, below 1, three digits of the value's own:
   // 0.0004 rather than 0.
@@ -366,32 +360,21 @@ function sizeOf(element: HTMLElement): Size {
   return { width: element.offsetWidth, height: element.offsetHeight }
 }
 
-// Where a box of `size` starts along one axis of the plot, beside something:
-// `after` is where it starts past that thing, and `before` where it ends
-// short of it. Past it where the box fits on the plot, else short of it,
-// else as near past it as the plot allows. With `preferBefore`, short of it
-// where it fits, else past it, else against the plot's start.
+// Where a box of `size` starts along one axis of the plot, from `start` to
+// `end`, beside something from `from` to `to` there, with a gap between them:
+// after it where the box fits on the plot, else before it, or with
+// `preferBefore`, the other way round. Where it fits on neither side, it's
+// pressed onto the plot, as near the side it prefers as it goes.
 function beside(
-  before: number,
-  after: number,
+  [from, to]: Extent,
   size: number,
-  start: number,
-  length: number,
+  [start, end]: Extent,
   preferBefore: boolean,
 ): number {
-  const end = start + length
-  const fitsAfter = after + size <= end
-  const fitsBefore = before - size >= start
+  const before = from - GAP - size
+  const after = to + GAP
+  const places = preferBefore ? [before, after] : [after, before]
+  const fits = (place: number): boolean => place >= start && place + size <= end
 
-  if (preferBefore) {
-    if (fitsBefore) return before - size
-    if (fitsAfter) return after
-
-    return start
-  }
-
-  if (fitsAfter) return after
-  if (fitsBefore) return before - size
-
-  return Math.max(start, Math.min(after, end - size))
+  return places.find(fits) ?? clamp(places[0], start, end - size)
 }

@@ -291,6 +291,26 @@ describe('MiraTooltip in a pie chart', () => {
       expect(place.left).toBe(10)
     })
 
+    // The pie is 150px across from its middle, in a chart with room for 100:
+    // level with the middle of a slice by 12 or 6 o'clock, its edge is off the
+    // chart.
+    for (const [side, y, top] of [
+      ['top', 60, 10],
+      ['bottom', 160, 210 - 20],
+    ] as const) {
+      it(`is pressed onto the ${side} of the plot where a pie bigger than it runs past it there`, async () => {
+        const place = await placeAt(
+          '[width]="220" [height]="220"',
+          [...quarters, ...quarters],
+          125,
+          y,
+          'outerRadius="150"',
+        )
+
+        expect(place).toEqual({ left: 210 - 50, top })
+      })
+    }
+
     it('stays on the room the margin leaves, not the whole chart', async () => {
       // The room runs from 10 to 300 across: the pie is 100px across from
       // 155, and the box would fit on its right in the chart, not the room.
