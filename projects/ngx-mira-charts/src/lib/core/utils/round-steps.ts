@@ -1,5 +1,5 @@
+import type { Extent } from './extent'
 import { NOISE } from './noise'
-import type { Extent } from './scale'
 
 // Where a raw step moves up to the next round one: 1, 2, 5 or 10 times a
 // power of ten, whichever is closest. The thresholds of d3-array's ticks().

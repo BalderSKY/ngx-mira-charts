@@ -1,5 +1,5 @@
 import { clamp } from './clamp'
-import { NOISE } from './noise'
+import { type Extent, isWithin } from './extent'
 
 /**
  * A tick on an axis: its value, and its place in px within the chart's svg,
@@ -50,13 +50,6 @@ export type AxisScale = {
 export type CategoryLayout = 'points' | 'bands'
 
 /**
- * Two ends of a stretch of numbers: values for a domain, px for a range.
- *
- * @internal
- */
-export type Extent = readonly [number, number]
-
-/**
  * Maps a value from the domain onto the range, in a straight line.
  *
  * @internal
@@ -89,27 +82,6 @@ export function numberScale(
   const within = tickValues.filter((value) => isWithin(domain, value))
 
   return axisScale('number', domain, range, [...new Set(within)])
-}
-
-/**
- * Whether a value is between the two ends of a domain, or at one of them, give
- * or take the noise of floating point.
- *
- * @internal
- */
-export function isWithin([min, max]: Extent, value: number): boolean {
-  const slack = (max - min) * NOISE
-
-  return value >= min - slack && value <= max + slack
-}
-
-/**
- * Whether zero is between the two ends, or at one of them.
- *
- * @internal
- */
-export function holdsZero(ends: Extent | null): ends is Extent {
-  return ends !== null && ends[0] <= 0 && ends[1] >= 0
 }
 
 /**

@@ -17,8 +17,8 @@ import {
 import { TooltipSource } from './tooltip-source'
 import type { ChartDatum } from './types'
 import { clamp } from './utils/clamp'
+import type { Extent } from './utils/extent'
 import { valueFormat } from './utils/format'
-import type { Extent } from './utils/scale'
 import { type Size, sameSize } from './utils/size'
 
 // The room between the box and the datum beside it, and between the box and

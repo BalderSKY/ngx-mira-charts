@@ -1,3 +1,4 @@
+import { type Extent, holdsZero } from './extent'
 import { withoutNoise } from './noise'
 import {
   askedCount,
@@ -6,7 +7,6 @@ import {
   tickAt,
   ticksBetween,
 } from './round-steps'
-import { type Extent, holdsZero } from './scale'
 import {
   type LinearTicks,
   type ValueAxis,

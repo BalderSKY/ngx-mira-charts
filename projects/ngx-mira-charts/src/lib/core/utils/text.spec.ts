@@ -1,9 +1,27 @@
-import { cutToWidth, textStyleOf, textWidthIn } from './text'
+import { cutToWidth, sameTextStyle, textStyleOf, textWidthIn } from './text'
 
 // Each character 10px wide.
 function tenEach(text: string): number {
   return text.length * 10
 }
+
+describe('sameTextStyle', () => {
+  const style = { font: 'normal 400 12px Inter', letterSpacing: 'normal' }
+
+  it('compares the fonts and the room between the letters', () => {
+    expect(sameTextStyle(style, { ...style })).toBeTrue()
+    expect(
+      sameTextStyle(style, { ...style, font: 'normal 700 12px Inter' }),
+    ).toBeFalse()
+    expect(sameTextStyle(style, { ...style, letterSpacing: '1px' })).toBeFalse()
+  })
+
+  it('tells a style from none, and finds none and none the same', () => {
+    expect(sameTextStyle(style, null)).toBeFalse()
+    expect(sameTextStyle(null, style)).toBeFalse()
+    expect(sameTextStyle(null, null)).toBeTrue()
+  })
+})
 
 describe('cutToWidth', () => {
   it('keeps text that fits as it is', () => {

@@ -19,15 +19,14 @@ import { MiraSeries } from '../series'
 import { paletteColors } from '../theme'
 import type { ChartMargin, PlotArea } from '../types'
 import { numberOrTimeAt, valueAt } from '../utils/data'
+import { type Extent, extentOf, isWithin } from '../utils/extent'
 import { valueFormat } from '../utils/format'
 import { paletteSlots } from '../utils/palette'
 import { sameItems } from '../utils/same-items'
 import {
   type AxisScale,
   type CategoryLayout,
-  type Extent,
   categoryScale,
-  isWithin,
   nearestIndex,
   numberScale,
 } from '../utils/scale'
@@ -618,16 +617,6 @@ function endsOf(spans: ReadonlyArray<ReadonlyArray<Span | null>>): number[] {
   return spans
     .flat()
     .flatMap((span) => (span === null || span.value === null ? [] : [span.end]))
-}
-
-// From the lowest of the values to the highest; null without any.
-function extentOf(values: readonly number[]): Extent | null {
-  if (!values.length) return null
-
-  return [
-    values.reduce((min, value) => Math.min(min, value)),
-    values.reduce((max, value) => Math.max(max, value)),
-  ]
 }
 
 // What the series is called, or null while it has no `dataKey` yet. Angular

@@ -1,10 +1,10 @@
+import type { Extent } from './extent'
 import {
   askedCount,
   roundOut,
   tickIncrement,
   ticksBetween,
 } from './round-steps'
-import type { Extent } from './scale'
 
 /**
  * The domain an axis runs over, and its ticks there, on round values. An end

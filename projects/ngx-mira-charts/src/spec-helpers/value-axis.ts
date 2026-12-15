@@ -1,4 +1,4 @@
-import type { Extent } from '../lib/core/utils/scale'
+import type { Extent } from '../lib/core/utils/extent'
 import type { ValueAxis } from '../lib/core/utils/ticks'
 
 /**

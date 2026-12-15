@@ -26,6 +26,18 @@ export function textStyleOf(element: Element): TextStyle {
 }
 
 /**
+ * Whether two styles draw text alike, or there's none yet in either place.
+ *
+ * @internal
+ */
+export function sameTextStyle(
+  a: TextStyle | null,
+  b: TextStyle | null,
+): boolean {
+  return a?.font === b?.font && a?.letterSpacing === b?.letterSpacing
+}
+
+/**
  * Measures text drawn in `style`: the width in px a line of it takes, as a
  * canvas lays it out, with the room between its letters where the canvas can
  * leave it. In the browser only; null where the page can't make a canvas to

@@ -26,6 +26,7 @@ import { placeWithin } from '../utils/scale'
 import {
   type TextStyle,
   cutToWidth,
+  sameTextStyle,
   textStyleOf,
   textWidthIn,
 } from '../utils/text'
@@ -406,9 +407,4 @@ export class MiraYAxis extends MiraChartLayer {
 
     return element ? textStyleOf(element) : null
   }
-}
-
-// Whether two styles draw text alike.
-function sameTextStyle(a: TextStyle | null, b: TextStyle | null): boolean {
-  return a?.font === b?.font && a?.letterSpacing === b?.letterSpacing
 }

@@ -18,32 +18,15 @@ export function paletteSlots<T>(
   items: readonly T[],
   previous: ReadonlyMap<T, number> = new Map(),
 ): ReadonlyMap<T, number> {
-  // The slots the items that stay keep, and, as they're given, the new ones.
-  const taken = new Set<number>()
+  const distinct = [...new Set(items)]
+  const newcomers = distinct.filter((item) => !previous.has(item))
+  const kept = new Set(distinct.map((item) => previous.get(item)))
+  // Of as many slots as there are items: those that stay keep one each, which
+  // leaves enough for the new ones.
+  const free = distinct.map((_, slot) => slot).filter((slot) => !kept.has(slot))
+  const given = new Map(newcomers.map((item, rank) => [item, free[rank]]))
 
-  for (const item of items) {
-    const slot = previous.get(item)
-
-    if (slot !== undefined) taken.add(slot)
-  }
-
-  const slots = new Map<T, number>()
-  let free = 0
-
-  for (const item of items) {
-    if (slots.has(item)) continue
-
-    let slot = previous.get(item)
-
-    if (slot === undefined) {
-      while (taken.has(free)) free++
-
-      slot = free
-      taken.add(slot)
-    }
-
-    slots.set(item, slot)
-  }
-
-  return slots
+  return new Map(
+    distinct.map((item) => [item, previous.get(item) ?? given.get(item)!]),
+  )
 }

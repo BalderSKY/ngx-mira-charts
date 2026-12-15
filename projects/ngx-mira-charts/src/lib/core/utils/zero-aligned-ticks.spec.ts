@@ -1,5 +1,5 @@
 import { valueAxis } from '../../../spec-helpers/value-axis'
-import type { Extent } from './scale'
+import type { Extent } from './extent'
 import type { LinearTicks } from './ticks'
 import { zeroAlignedTicks } from './zero-aligned-ticks'
 

@@ -10,9 +10,10 @@ import {
 } from '@angular/core'
 
 import { MiraChartLayer, MiraLayerContent } from '../chart-layer'
+import { holdsZero } from '../utils/extent'
 import { labelTicks } from '../utils/format'
 import { type NumberOrDate, optionalNumberOrTime } from '../utils/input'
-import { type AxisScale, holdsZero, placeWithin } from '../utils/scale'
+import { type AxisScale, placeWithin } from '../utils/scale'
 import {
   AXIS_FONT_SIZE,
   DEFAULT_TICK_COUNT,
